@@ -1,0 +1,9 @@
+import {Mail,Clock,Send,Plus,Server,Settings,LogOut,ChevronRight} from 'lucide-react';
+import type {User,Stats} from '../api';
+import type {View} from '../types';
+import {Icon,Brand,Button} from './UI';
+export function Sidebar({user,view,stats,onNavigate,onLogout}:{user:User;view:View;stats:Stats|null;onNavigate:(v:View)=>void;onLogout:()=>void}){
+ const nav=(id:View,label:string,icon:typeof Mail,count?:number)=><button className={'nav '+(view===id?'active':'')} onClick={()=>onNavigate(id)}><Icon icon={icon}/>{label}{count!==undefined&&<span className="count">{count}</span>}</button>;
+ const s=stats?.counts;
+ return <aside className="sidebar"><Brand/><button className="profile" onClick={()=>onNavigate('settings')}><div className="avatar" style={{position:"relative",overflow:"hidden"}}>{user.name.slice(0,1).toUpperCase()}{user.avatar&&<img className="avatar-img" style={{position:"absolute",inset:0}} src={user.avatar} alt="" onError={e=>{e.currentTarget.style.display="none"}}/>}</div><div className="grow"><strong>{user.name}</strong><span title={user.email}>{user.email}</span></div><Icon icon={ChevronRight}/></button><Button variant="primary compose" icon={Plus} onClick={()=>onNavigate('compose')}>Compose new email</Button><nav><div className="navlabel">MAILBOX</div>{nav('scheduled','Scheduled',Clock,s?s.scheduled+s.sending:undefined)}{nav('sent','Sent emails',Send,s?s.sent+s.failed+s.uncertain:undefined)}<div className="navlabel" style={{marginTop:24}}>WORKSPACE</div>{nav('queue','Queue monitor',Server)}{nav('settings','Settings',Settings)}</nav><div className="sidebar-bottom"><div className="demo-card"><strong>Ethereal test environment</strong>Messages are captured by fake SMTP for safe testing.</div><button className="nav" onClick={onLogout} style={{marginTop:12}}><Icon icon={LogOut}/>Log out</button></div></aside>
+}

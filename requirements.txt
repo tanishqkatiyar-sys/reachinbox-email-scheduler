@@ -1,0 +1,56 @@
+# ReachInbox Email Scheduler — installation requirements (not a Python project)
+# Install these system tools first:
+# 1. Node.js 22 LTS or newer, including npm
+# 2. Docker Desktop (Windows/macOS) or Docker Engine + Compose v2 (Linux)
+# 3. Git (optional until submission)
+# 4. A browser, Google Cloud OAuth credentials, two Ethereal SMTP accounts,
+#    a Slack workspace/app and HTTPS callback URL for the live Slack demo.
+
+# npm dependencies (automatically installed from package-lock.json with npm ci):
+# Backend runtime:
+express
+bullmq
+ioredis
+pg
+nodemailer
+@elastic/elasticsearch
+@bull-board/api
+@bull-board/express
+google-auth-library
+express-session
+connect-pg-simple
+helmet
+dotenv
+zod
+
+# Frontend runtime:
+react
+react-dom
+lucide-react
+
+# Build/dev/test:
+typescript
+tsx
+vite
+@vitejs/plugin-react
+concurrently
+@types/node
+@types/express
+@types/express-session
+@types/connect-pg-simple
+@types/nodemailer
+@types/pg
+@types/react
+@types/react-dom
+
+# Install everything (PowerShell / Bash):
+# cd reachinbox-email-scheduler
+# npm ci
+# docker compose up -d
+# cp backend/.env.example backend/.env                  (Linux/macOS)
+# Copy-Item backend/.env.example backend/.env           (Windows PowerShell)
+# Follow README.md to generate accounts and edit backend/.env.
+# npm run db:init
+# npm run dev
+#
+# Do not run pip install -r requirements.txt: npm manages this project.

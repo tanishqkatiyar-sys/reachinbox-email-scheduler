@@ -1,0 +1,12 @@
+import type {ReactNode,ButtonHTMLAttributes} from 'react';
+import {Mail,Clock,Check,AlertCircle,Loader2} from 'lucide-react';
+export const Icon=({icon:Comp}:{icon:typeof Mail})=><Comp className="ico" size={19} aria-hidden="true"/>;
+export function Button({children,variant='',icon,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{variant?:string;icon?:typeof Mail}){return <button type="button" className={'btn '+variant} {...props}>{icon&&<Icon icon={icon}/>} {children}</button>}
+export const Brand=()=> <div className="brand"><div className="logo"><Icon icon={Mail}/></div><div>ReachInbox<small>MAIL SCHEDULER</small></div></div>;
+export const Loading=({label='Loading…'}:{label?:string})=><div className="loading"><Loader2 className="ico spin"/> {label}</div>;
+export const ErrorBox=({message,retry}:{message:string;retry?:()=>void})=>message?<div role="alert" className="error-box">{message}{retry&&<div style={{marginTop:8}}><Button onClick={retry}>Try again</Button></div>}</div>:null;
+export const Empty=({title,description,children}:{title:string;description:string;children?:ReactNode})=><div className="empty"><Mail className="ico"/><h3>{title}</h3><p>{description}</p>{children}</div>;
+export const Pill=({status}:{status:string})=><span className={'pill '+status}>{status==='sent'?<Check className="ico"/>:status==='failed'||status==='uncertain'?<AlertCircle className="ico"/>:<Clock className="ico"/>}{status[0].toUpperCase()+status.slice(1)}</span>;
+export function PageHead({title,subtitle,children}:{title:string;subtitle:string;children?:ReactNode}){return <div className="topline"><div><p className="eyebrow">Email workspace</p><h1>{title}</h1><p className="sub">{subtitle}</p></div>{children}</div>}
+export function Stat({label,value,icon}:{label:string;value:number|string;icon:typeof Mail}){return <div className="stat"><span className="stat-icon"><Icon icon={icon}/></span><div><p>{label}</p><b>{value}</b></div></div>}
+export function Login({error,onRetry}:{error:string;onRetry:()=>void}){return <div className="login"><section className="login-card"><Brand/><h1>Login</h1><p className="sub">Sign in to your email scheduling workspace.</p><ErrorBox message={error} retry={onRetry}/><a className="btn outline" href="/api/auth/google"><span className="google-g">G</span> Login with Google</a><div className="note">Secure Google OAuth. Emails are delivered via Ethereal test SMTP, not to real inboxes.</div></section></div>}

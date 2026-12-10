@@ -1,0 +1,26 @@
+{
+  "name": "reachinbox-email-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n API,WORKER,WEB \"npm run dev -w backend\" \"npm run worker:dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w frontend && npm run build -w backend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "test": "npm run test -w backend",
+    "db:init": "npm run db:init -w backend",
+    "ethereal:accounts": "npm run ethereal:accounts -w backend",
+    "start": "npm run start -w backend",
+    "worker": "npm run worker -w backend",
+    "test:infra": "npm run test:infra -w backend"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -1,0 +1,11 @@
+import {useState} from 'react';
+import {Slack} from 'lucide-react';
+import {api,type User,type SlackStatus} from '../api';
+import {Icon,Button,PageHead,ErrorBox,Loading} from '../components/UI';
+import {usePolling} from '../hooks/usePolling';
+export function SettingsView({user,admin,notify}:{user:User;admin:boolean;notify:(message:string)=>void}){
+ const {data,loading,error,reload}=usePolling<SlackStatus>('/slack',0);
+ const [busy,setBusy]=useState(false);const [disconnectError,setDisconnectError]=useState('');
+ async function disconnect(){if(!window.confirm('Disconnect Slack notifications from this workspace?'))return;setBusy(true);try{await api('/slack',{method:'DELETE'});notify('Slack disconnected.');reload()}catch(e){setDisconnectError((e as Error).message)}finally{setBusy(false)}}
+ return <><PageHead title="Workspace settings" subtitle="Manage your Google identity, Slack connection and queue access."/><div className="settings"><section className="setting"><div className="row"><h2>Google account</h2><span className="tag">Connected</span></div><p>{user.name} · {user.email}</p></section><section className="setting"><div className="row"><h2><Icon icon={Slack}/> Slack notifications</h2><span className="tag">{data?.connection?'Connected':'Not connected'}</span></div><p>Receive a Slack notification as soon as a sender reaches the hourly limit. Unconnected accounts are skipped; reconnecting enables future alerts.</p><ErrorBox message={error||disconnectError}/>{loading?<Loading/>:data?.connection?<><p><strong>{data.connection.team_name||'Slack workspace'}</strong> · {data.connection.channel_name||'Channel'}</p><a className="btn outline" href="/api/auth/slack">Reconnect Slack</a> <Button disabled={busy} onClick={disconnect}>{busy?'Disconnecting…':'Disconnect'}</Button></>:data?.configured?<a className="btn primary" href="/api/auth/slack"><Icon icon={Slack}/>Connect Slack</a>:<div className="note">Slack credentials are not configured. Edit backend/.env as described in README.md.</div>}</section><section className="setting"><h2>Queue access</h2><p>{admin?'You have administrator access to the global queue.':'Only configured admin accounts can inspect the global BullMQ queue.'}</p>{admin&&<a className="btn outline" href="/admin/queues" target="_blank" rel="noreferrer">Open Bull Board</a>}</section></div></>
+}
