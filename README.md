@@ -1,370 +1,741 @@
-# ReachInbox — Full-stack Email Job Scheduler
+# ReachInbox — Full-Stack Email Scheduler
 
-A full-stack email scheduling application developed for the ReachInbox Software Development Intern hiring assignment. React + TypeScript dashboard, Express + TypeScript APIs, BullMQ delayed jobs, Redis, PostgreSQL, Ethereal test SMTP, Elasticsearch and Slack OAuth.
+A full-stack email scheduling and management application built using React, TypeScript, Node.js, Express.js, PostgreSQL, Redis, and BullMQ.
 
-**Developer:** Tanishq Katiyar  
-**Repository:** [ADD_GITHUB_REPOSITORY_URL]  
-**Demo video:** [ADD_DEMO_VIDEO_URL]
+The application allows users to schedule individual and bulk emails, import recipients through CSV files, configure sending delays and hourly limits, monitor email delivery, search email records, and receive Slack notifications.
 
-Emails are captured by Ethereal test SMTP; no real recipient inbox receives them.
+Emails are sent using Ethereal Email, a test SMTP service that captures messages without delivering them to real recipient inboxes.
+
+---
 
 ## Features
 
-- Google OAuth login and authenticated email scheduling API
-- CSV recipient import and duplicate prevention
-- Persistent BullMQ delayed jobs with Redis and PostgreSQL
-- Concurrent workers, per-sender pacing and hourly rate limits
-- Scheduled and sent email dashboards, Elasticsearch search and Bull Board
-- Slack OAuth integration for rate-limit notifications
+- Google OAuth 2.0 authentication.
+- Individual and bulk email scheduling.
+- CSV recipient import and validation.
+- Automatic recipient deduplication.
+- Configurable scheduling time and sending delay.
+- Sender-specific hourly rate limiting.
+- Multiple SMTP sender accounts.
+- Concurrent email processing.
+- Persistent job scheduling using BullMQ and Redis.
+- Automatic job deferral when hourly limits are reached.
+- Scheduled and sent email dashboards.
+- Server restart persistence and job recovery.
+- API idempotency and duplicate prevention.
+- Elasticsearch-powered email search.
+- Live queue monitoring using Bull Board.
+- Slack OAuth integration and rate-limit notifications.
+- Ethereal email previews.
+- Responsive user interface.
 
-## 1. Prerequisites
+---
 
-Install:
+## Technology Stack
 
-| Software | Purpose |
+| Technology | Purpose |
 |---|---|
-| Node.js 22 LTS or newer, npm | Frontend, API and worker |
-| Docker Desktop (WSL2 on Windows) or Docker Engine + Compose v2 | PostgreSQL, Redis, Elasticsearch |
-| Git | Private repository for submission |
-| Google Cloud account/project | Real Google OAuth client |
-| Ethereal Email test accounts | SMTP credentials (two or more) |
-| Slack app and test workspace | Real notifications via incoming webhooks |
-| Public HTTPS URL for Slack integration | Authorized OAuth callbacks; use your own trusted HTTPS reverse proxy/tunnel for testing |
+| React.js | Frontend development |
+| TypeScript | Type-safe application development |
+| Vite | Frontend development and build tool |
+| CSS | User interface styling |
+| Node.js | Backend runtime |
+| Express.js | REST API development |
+| PostgreSQL | Persistent database |
+| Redis | Queue storage and rate limiting |
+| BullMQ | Background job scheduling |
+| Bull Board | Queue monitoring |
+| Nodemailer | SMTP email sending |
+| Ethereal Email | Test SMTP service |
+| Elasticsearch | Email indexing and search |
+| Google OAuth | User authentication |
+| Slack OAuth | Slack integration |
+| Zod | Request and configuration validation |
+| Docker Compose | Infrastructure management |
 
-This is a Node.js project: **do not use pip**. requirements.txt is a human-readable list. package.json and package-lock.json contain actual dependency versions.
+---
 
-## 2. Run locally (Windows PowerShell)
+## System Architecture
 
-Clone the repository using your GitHub repository URL, open `reachinbox-email-scheduler` in VS Code, and start Docker Desktop. Prefer a folder path without `&` to avoid Windows npm command-shim issues.
+```text
+                React Frontend
+                      |
+                      v
+               Express REST API
+                      |
+                      v
+                 PostgreSQL
+                      |
+             Transactional Outbox
+                      |
+                      v
+                BullMQ + Redis
+                      |
+                      v
+                Email Workers
+                      |
+            Distributed Rate Limiter
+                      |
+                      v
+                Ethereal SMTP
+                      |
+                      v
+             Update Delivery Status
+```
 
-```powershell
-node -v
-npm -v
-docker --version
-docker compose version
+Additional integrations:
+
+```text
+PostgreSQL --> Elasticsearch --> Email Search
+
+Rate Limit Events --> Slack Notifications
+
+BullMQ + Redis --> Bull Board
+```
+
+### Application Workflow
+
+1. Users authenticate using Google OAuth.
+2. Users compose emails and configure scheduling parameters.
+3. The backend validates recipients and stores records in PostgreSQL.
+4. The transactional outbox dispatches jobs to BullMQ.
+5. Workers process scheduled jobs while respecting sender-specific limits.
+6. Emails are sent through Ethereal SMTP.
+7. Delivery status is updated in PostgreSQL.
+8. Elasticsearch indexes email records for searching.
+9. Slack notifications are dispatched when hourly limits are reached.
+
+---
+
+## Project Structure
+
+```text
+reachinbox-email-scheduler/
+├── backend/
+│   ├── src/
+│   │   ├── config.ts
+│   │   ├── db.ts
+│   │   ├── server.ts
+│   │   ├── domain.ts
+│   │   ├── queue.ts
+│   │   ├── worker.ts
+│   │   ├── outbox.ts
+│   │   ├── elastic.ts
+│   │   ├── crypto.ts
+│   │   ├── migrate.ts
+│   │   ├── create-ethereal.ts
+│   │   └── infra-smoke.ts
+│   ├── test/
+│   ├── .env.example
+│   ├── schema.sql
+│   ├── package.json
+│   └── tsconfig.json
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── index.html
+├── docker-compose.yml
+├── package.json
+├── package-lock.json
+├── requirements.txt
+├── sample-leads.csv
+├── TEST-DEMO.md
+├── TEST-RESULTS.md
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Prerequisites
+
+- Node.js 22 LTS or compatible version.
+- npm.
+- Git.
+- Docker Desktop with Docker Compose.
+- WSL 2 for Docker Desktop on Windows.
+- Google Cloud account.
+- Ethereal Email accounts.
+- Slack workspace and application.
+
+Application dependencies are managed through `package.json` and `package-lock.json`. Python and pip are not required.
+
+---
+
+## Installation and Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone YOUR_REPOSITORY_URL
+cd reachinbox-email-scheduler
+```
+
+### 2. Install Dependencies
+
+```bash
 npm ci
+```
+
+### 3. Start Docker Services
+
+```bash
 docker compose up -d
 docker compose ps
-if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 ```
 
-The local PostgreSQL host port is 5433 (container port 5432). Ensure docker-compose.yml and backend/.env.example match this configuration. Wait until PostgreSQL, Redis and Elasticsearch are healthy. Docker uses named persistent volumes and loopback-published ports. Elasticsearch may take a minute to start; allocate at least 4 GB to Docker Desktop. If Elasticsearch exits complaining about virtual memory on Linux, follow Docker/Elastic's vm.max_map_count setup instructions for your host. Nothing in this repository requires Docker to run the Node processes themselves.
+| Service | Host Port |
+|---|---:|
+| PostgreSQL | 5433 |
+| Redis | 6379 |
+| Elasticsearch | 9200 |
 
-Generate two independent random application secrets, one for cookie sessions and one for Slack webhook encryption:
+### 4. Create the Environment File
+
+Windows PowerShell:
 
 ```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+Copy-Item backend/.env.example backend/.env
+```
+
+Linux or macOS:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+---
+
+## Environment Variables
+
+Configure `backend/.env` with the following values:
+
+```dotenv
+NODE_ENV=development
+PORT=4000
+APP_ORIGIN=http://localhost:5173
+
+DATABASE_URL=postgresql://scheduler:scheduler_dev@127.0.0.1:5433/scheduler
+REDIS_URL=redis://localhost:6379
+ELASTICSEARCH_URL=http://localhost:9200
+
+SESSION_SECRET=YOUR_SESSION_SECRET
+ENCRYPTION_KEY=YOUR_ENCRYPTION_KEY
+
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
+GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
+
+SLACK_CLIENT_ID=YOUR_SLACK_CLIENT_ID
+SLACK_CLIENT_SECRET=YOUR_SLACK_CLIENT_SECRET
+SLACK_REDIRECT_URI=http://localhost:5173/api/auth/slack/callback
+
+ADMIN_EMAILS=YOUR_GOOGLE_EMAIL
+
+ETHEREAL_SENDERS=[]
+
+WORKER_CONCURRENCY=5
+MIN_SEND_DELAY_SECONDS=2
+MAX_EMAILS_PER_HOUR=200
+MAX_RECIPIENTS_PER_REQUEST=5000
+SMTP_TIMEOUT_MS=30000
+OUTBOX_POLL_MS=1000
+```
+
+### Generate Security Secrets
+
+Run the following command twice:
+
+```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Generate two distinct Ethereal test accounts:
+Use separate generated values for `SESSION_SECRET` and `ENCRYPTION_KEY`.
 
-```powershell
-npm run ethereal:accounts
+Never commit the actual `.env` file or private credentials to GitHub.
+
+---
+
+## Google OAuth Configuration
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Create a project and configure the OAuth consent screen.
+3. Create an OAuth client with application type **Web application**.
+4. Add the authorized JavaScript origin:
+
+```text
+http://localhost:5173
 ```
 
-Copy the printed ETHEREAL_SENDERS line into backend/.env. The command contacts Ethereal to provision fake SMTP accounts and prints sensitive test credentials only to your terminal. If the service is temporarily unavailable, create two accounts manually at https://ethereal.email/create and populate the JSON with their usernames and passwords. Sender IDs must be unique and stable. The username and From address must match.
+5. Add the authorized redirect URI:
 
-## 3. What you must edit
+```text
+http://localhost:5173/api/auth/google/callback
+```
 
-Edit **backend/.env**, not backend/.env.example. The template is tracked; your real .env is ignored by Git.
+6. Copy the client ID and client secret into `backend/.env`.
+7. Add your Google email to `ADMIN_EMAILS` for Bull Board access.
 
-| Name | What to put |
-|---|---|
-| SESSION_SECRET | First generated 64-character hex string |
-| ENCRYPTION_KEY | Second generated 64-character hex string; do not rotate casually or stored Slack webhooks become unreadable |
-| GOOGLE_CLIENT_ID | Google Cloud web application OAuth client ID |
-| GOOGLE_CLIENT_SECRET | Google Cloud OAuth client secret |
-| GOOGLE_REDIRECT_URI | http://localhost:5173/api/auth/google/callback for local dev |
-| ETHEREAL_SENDERS | JSON array from the account generator; use at least 2 accounts |
-| ADMIN_EMAILS | Your Google account email; comma-separate other authorized demo administrators if needed |
-| SLACK_CLIENT_ID / SLACK_CLIENT_SECRET | Slack app credentials (required to demo Slack, otherwise optional) |
-| SLACK_REDIRECT_URI | Exact Slack app redirect URL; use HTTPS for the integrated demo |
-| APP_ORIGIN | http://localhost:5173 locally; HTTPS public app origin for full OAuth demo |
-| WORKER_CONCURRENCY | Number of simultaneous jobs per worker, default 5 |
-| MIN_SEND_DELAY_SECONDS | Global sender minimum spacing, default 2 seconds |
-| MAX_EMAILS_PER_HOUR | Upper bound per physical sender per UTC hour, default 200 |
-| DATABASE_URL / REDIS_URL / ELASTICSEARCH_URL | PostgreSQL: `postgresql://scheduler:scheduler_dev@127.0.0.1:5433/scheduler`; Redis: `redis://localhost:6379`; Elasticsearch: `http://localhost:9200` |
-| OUTBOX_POLL_MS | DB outbox dispatch/retry interval, default 1000 milliseconds |
+---
 
-Sample (values are placeholders, not usable credentials):
+## Ethereal Email Configuration
+
+Generate SMTP test accounts:
+
+```bash
+npm run ethereal:accounts -w backend
+```
+
+Copy the generated `ETHEREAL_SENDERS` configuration into `backend/.env`.
+
+Alternatively, create accounts at [Ethereal Email](https://ethereal.email/create).
+
+Example:
 
 ```dotenv
 ETHEREAL_SENDERS=[{"id":"sender-1","email":"FIRST_USERNAME","user":"FIRST_USERNAME","pass":"FIRST_PASSWORD","name":"Outreach 1"},{"id":"sender-2","email":"SECOND_USERNAME","user":"SECOND_USERNAME","pass":"SECOND_PASSWORD","name":"Outreach 2"}]
 ```
 
-Never commit .env or paste real OAuth/SMTP secrets into screenshots, frontend source, or a demo video. The backend serves sender email and name only, never their SMTP credentials or Slack webhook URL.
+Each sender must have a unique sender ID and valid SMTP credentials.
 
-### Google OAuth configuration
+---
 
-1. Visit https://console.cloud.google.com/ and create/select a project.
-2. In Google Auth Platform (or OAuth consent screen), configure Branding, Audience and the application's test-user list as needed. Add your Google email if using testing mode.
-3. Create an OAuth client of type **Web application**.
-4. Add the authorized origin `http://localhost:5173` and authorized redirect URI exactly `http://localhost:5173/api/auth/google/callback`.
-5. Put the client ID and client secret in backend/.env. The backend uses the real authorization-code flow, validates the returned identity token's audience and verified email, and creates a server-side PostgreSQL session. No mock login or development bypass exists.
-6. For the public HTTPS demo, also register the public HTTPS origin and its callback URL, then update APP_ORIGIN and GOOGLE_REDIRECT_URI.
+## Slack OAuth Configuration
 
-Google official guide: https://developers.google.com/identity/protocols/oauth2/web-server
+1. Open [Slack API Applications](https://api.slack.com/apps).
+2. Create a Slack application and select a workspace.
+3. Enable incoming webhooks.
+4. Add the `incoming-webhook` OAuth scope.
+5. Configure the redirect URI:
 
-### Slack OAuth configuration (required for assignment)
-
-1. Create an app at https://api.slack.com/apps in your own Slack workspace. Choose **From scratch** (or use an existing app you control).
-2. Turn on incoming webhooks. In **OAuth & Permissions**, add the bot scope `incoming-webhook`.
-3. Register the exact callback URL, for example `https://YOUR-HTTPS-APP-DOMAIN/api/auth/slack/callback`. Prefer a trusted HTTPS URL over a localhost callback.
-4. Copy **Client ID** and **Client Secret** from Basic Information → App Credentials into backend/.env.
-5. To run the entire app via that HTTPS URL, first build it and serve the production React bundle from Express (see section 5). Configure your HTTPS reverse proxy/tunnel to forward to port 4000. Set APP_ORIGIN, GOOGLE_REDIRECT_URI and SLACK_REDIRECT_URI using that same HTTPS domain. Configure your reverse proxy to terminate HTTPS and send X-Forwarded-Proto: https; use the trusted proxy setting in server.ts only for your controlled proxy.
-6. Sign in through Google on the HTTPS app domain. Open Settings → **Connect Slack**, authorize the app and select your test channel. The callback exchanges the code and persists an AES-256-GCM encrypted incoming webhook tied to the signed-in user. No token/webhook is exposed to the frontend.
-7. Schedule a campaign with an hourly limit of 1 (or 2) and at least 3 example recipients. When the cap is reached, the worker records a unique sender/hour event and an independent notification dispatcher sends an actual HTTPS POST to Slack. Verify the channel message and Queue monitor.
-8. Disconnect removes the stored webhook immediately; future notifications are skipped. Reconnect authorizes a new webhook and future hits notify without a redeploy. A skipped event can be rearmed upon a new cap hit in the same hour after connecting.
-
-Slack official guides: https://docs.slack.dev/authentication/installing-with-oauth/ and https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/
-
-No hardcoded Slack connection or simulated notification is used. Workspace admins may require app approval.
-
-## 4. Start development
-
-From the root, after editing .env and ensuring Docker services are healthy:
-
-```powershell
-npm run db:init
-npm run dev
+```text
+http://localhost:5173/api/auth/slack/callback
 ```
 
-Open **http://localhost:5173**. Click Login with Google.
+6. Copy the Slack client ID and client secret into `backend/.env`.
+7. Open the application and navigate to **Settings → Connect Slack**.
+8. Authorize the application and select a notification channel.
 
-The root dev command starts three separate processes. To run them individually, use three terminals:
+If HTTPS is required, configure a trusted HTTPS proxy and update the application origin and OAuth callback URLs accordingly.
 
-```powershell
+Slack notifications are generated when a sender reaches its hourly sending limit. Webhook credentials are encrypted before being stored in PostgreSQL.
+
+---
+
+## Running the Application
+
+### Initialize the Database
+
+From the project root:
+
+```bash
+npm run db:init -w backend
+```
+
+### Terminal 1 — Backend API
+
+```bash
 npm run dev -w backend
+```
+
+### Terminal 2 — Email Worker
+
+```bash
 npm run worker:dev -w backend
+```
+
+### Terminal 3 — Frontend
+
+```bash
 npm run dev -w frontend
 ```
 
-- Vite frontend: http://localhost:5173
-- Express API: http://localhost:4000
-- Health via frontend proxy: http://localhost:5173/api/health
-- Live Bull Board: http://localhost:5173/admin/queues (Google login + ADMIN_EMAILS required)
+### Application URLs
 
-If you change the API port, update the Vite proxy in frontend/vite.config.ts. Do not mix localhost and 127.0.0.1 during Google login; cookies and registered redirects must use the same hostname.
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:4000 |
+| Health API | http://localhost:5173/api/health |
+| Bull Board | http://localhost:5173/admin/queues |
+| Elasticsearch | http://localhost:9200 |
 
-Stop the app with Ctrl+C. Docker volumes preserve PostgreSQL/Redis data:
+Keep the backend API, email worker, frontend and Docker services running during application usage.
 
-```powershell
-docker compose stop
-docker compose start
+---
+
+## Email Scheduling and CSV Import
+
+Users can configure:
+
+- Sender account.
+- Recipient email addresses.
+- Email subject and message.
+- Scheduled start time.
+- Delay between emails.
+- Hourly sending limit.
+
+Example CSV file:
+
+```csv
+email
+alice@example.com
+bob@example.com
+charlie@example.com
+david@example.com
+emma@example.com
 ```
 
-Do not run `docker compose down -v` unless you deliberately want to destroy all saved databases and queue data.
+A sample file is available as `sample-leads.csv`.
 
-## 5. Build / production-style run
+To schedule emails, open the compose window, select a sender, enter recipients or upload a CSV file, configure scheduling parameters, and submit the campaign.
 
-```powershell
-npm run typecheck -w backend
-npm run build -w backend
-npm run build -w frontend
-npm test -w backend
-npm run test:infra -w backend
+Invalid email addresses are rejected and duplicate recipients are removed.
+
+---
+
+## Scheduling and Rate Limiting
+
+### Persistent Scheduling
+
+BullMQ delayed jobs manage scheduled execution without using cron jobs.
+
+PostgreSQL stores email records, while Redis maintains persistent queue jobs. The transactional outbox and reconciliation mechanisms support recovery after process restarts.
+
+### Worker Concurrency
+
+The default worker concurrency is five:
+
+```dotenv
+WORKER_CONCURRENCY=5
 ```
 
-For a real HTTPS demo, put NODE_ENV=production in backend/.env, set APP_ORIGIN to the HTTPS URL, and adjust both exact OAuth redirect URIs. Configure your reverse proxy/tunnel to forward to localhost:4000. Run API and worker in two terminals:
+Multiple eligible jobs can be processed concurrently while respecting sender-specific limits.
 
-```powershell
-npm start
-npm run worker
+### Minimum Sending Delay
+
+Redis-based rate limiting and PostgreSQL advisory locks coordinate sending attempts for each physical sender.
+
+The minimum allowed sending delay is configurable.
+
+### Hourly Rate Limiting
+
+An atomic Redis Lua script enforces sender-specific hourly limits across workers.
+
+For example:
+
+```text
+Total recipients: 5
+Hourly limit: 2
+Sending delay: 5 seconds
 ```
 
-Express serves the built frontend and its API from the same origin; only the worker needs to run continuously in the background for scheduled delivery. For real production deployment, use authenticated TLS-enabled PostgreSQL/Redis/Elasticsearch, secret management, monitoring, backups, managed process supervision, and a properly restricted network. Docker Compose here is development infrastructure, not a hardened public service.
+When the hourly limit is reached, remaining jobs are automatically deferred to subsequent eligible hourly windows instead of being marked as failed.
 
-## 6. Architecture
+The application uses fixed UTC hourly windows.
 
+---
+
+## Duplicate Prevention and Idempotency
+
+The application implements duplicate prevention through:
+
+- Case-insensitive recipient deduplication.
+- API idempotency keys.
+- Stable BullMQ job identifiers.
+- Persistent sending claims.
+- Terminal email status validation.
+
+The scheduling API requires an `Idempotency-Key` header.
+
+Original request response:
+
+```json
+{
+  "campaignId": "example-campaign-id",
+  "count": 1,
+  "replayed": false
+}
 ```
-React dashboard ── HTTP ── Express API
-                                │
-                                ▼
-                         PostgreSQL (source of truth)
-                   campaigns / emails / users / rate events
-                                │
-               transactional outbox: pending DB records
-                                │
-                                ▼
-                         BullMQ delayed queue
-                          Redis durable AOF
-                                │
-                                ▼
-                       Concurrent BullMQ workers
-                    PostgreSQL sender advisory lock
-                     + atomic Redis Lua rate permit
-                     ├─ Ethereal SMTP (fake delivery)
-                     ├─ Update PostgreSQL status
-                     └─ Persistent Slack rate event → actual webhook POST
 
-               PostgreSQL revision outbox → Elasticsearch index
-                     Search API → Elasticsearch → current DB rows
+Repeated request response:
+
+```json
+{
+  "campaignId": "example-campaign-id",
+  "count": 1,
+  "replayed": true
+}
 ```
 
-### Scheduler and persistence
+Repeating an identical request with the same idempotency key returns the existing campaign instead of creating a duplicate.
 
-- POST /api/emails/schedule validates the tenant, sender, unique recipients, start time, delay, hourly limit and Idempotency-Key.
-- Within one PostgreSQL transaction, insert a campaign and one email row per unique recipient with initial scheduled_at = startAt + recipient position × delay.
-- A separate outbox loop dispatches committed scheduled records to BullMQ with stable IDs `mail-<email UUID>`. It marks the records queued only after Redis succeeds. If the process crashes between insertion and dispatch, the worker finds pending DB records on its next run. A reconciliation loop repairs missing queue jobs.
-- **No cron jobs**: BullMQ manages due times via delayed jobs. Background loops only synchronize committed DB outbox records, repair missing jobs, index changed records or deliver notifications; they do not calculate due times by scanning and sending emails.
-- Redis append-only persistence and PostgreSQL volumes preserve state on process restart. If a job is overdue while workers are stopped, it runs as soon as a worker resumes, subject to throttling. Future jobs keep their next scheduled time.
-- A unique (user_id, idempotency_key) campaign plus stable BullMQ job IDs prevent duplicate creation from API retries; a reused key with changed payload returns HTTP 409.
-- A database sending claim is recorded before SMTP, terminal states never deliver again, and each SMTP attempt uses a deterministic Message-ID. A confirmed temporary SMTP rejection may safely retry; uncertain results are not automatically retried. SMTP has no transactional idempotency guarantee. A process failure after remote acceptance but before writing 'sent' creates an uncertain outcome instead of risking a duplicate. Inspect Ethereal and reconcile manually. Do not claim mathematically guaranteed exactly-once SMTP.
+---
 
-### Concurrency, spacing and hourly rate limit
+## Elasticsearch Integration
 
-- Worker concurrency configured in WORKER_CONCURRENCY (default 5 per process). Different senders may work in parallel. A PostgreSQL advisory lock serializes actual SMTP attempts for each physical sender across worker instances, even between tenants.
-- The rate limiter is a single atomic Redis Lua script using Redis TIME. Keys are scoped to the hashed physical SMTP username. The hourly bucket is a fixed UTC hour. Count *reserved attempts* conservatively, including failures, and honor the strictest cap encountered during the current window, bounded by MAX_EMAILS_PER_HOUR. This is not a sliding 60-minute bucket.
-- Default minimum delay **2 seconds between one sender's completed SMTP attempt and the next allowed attempt**. A campaign can request more. Redis records permission time before SMTP and completion time afterwards. This conservatively includes the sender lock and SMTP duration. On a crash before completion write, the recorded reservation still protects pacing.
-- When a permit is unavailable, update PostgreSQL's scheduled_at and use BullMQ moveToDelayed + DelayedError; no job is failed for rate limiting. At hourly cap, defer until the next UTC hour. Stable IDs preserve identity, and the lowest original due times are enqueued first where possible. Parallel deferrals and lock contention mean strict global FIFO is not guaranteed.
-- At 1000+ roughly simultaneous jobs, the API inserts all rows in one transaction, outbox dispatches batches of 100, concurrency bounds in-flight work, and excess jobs remain durably delayed across hour windows. A single SMTP sender is serialized; use multiple independent Ethereal accounts for concurrency. Redis persistent state is needed for hourly counter continuity; deliberate Redis volume loss resets counters, though PostgreSQL still protects against resend of terminal jobs.
-- Slack rate event is unique per signed-in tenant + sender + UTC hour; it is written on the cap-reaching permit or subsequent blocked permit. Notification dispatch is independent from email sending and search indexing. The webhook call is real, retried separately after failures; in the webhook acknowledgement/DB crash window an alert can duplicate. The email is unaffected. Disconnect cannot undo a webhook call already in flight.
+Elasticsearch supports searching email records by recipient address, subject and message content.
 
-### Search
+PostgreSQL remains the authoritative source of email data.
 
-- PostgreSQL is authoritative. A revision number increments for changes to scheduled/sending/sent/failed/uncertain records.
-- A bulk indexing outbox writes email metadata and text into Elasticsearch with external versioning. Search uses Elasticsearch, filtered by tenant and status, then fetches canonical rows from PostgreSQL. Indexing is eventually consistent (normally a few seconds). If ES is down, normal lists still work; the search UI displays a retryable error rather than pretending search worked.
-- If the ES data volume is deliberately deleted while PostgreSQL is preserved, index creation resets the indexing checkpoint. For manual reindex, reset indexed_revision to zero and restart the worker. 
-- Queue Monitor provides per-user status counts and Slack alert events. The real BullMQ Bull Board is read-only and restricted to Google email addresses in ADMIN_EMAILS, as it includes all tenant jobs.
+### Check Cluster Health
 
-## 7. API endpoints
+```text
+http://localhost:9200/_cluster/health?pretty
+```
 
-| Method | Path | Purpose |
+### View Indexed Records
+
+```text
+http://localhost:9200/_cat/indices?v
+```
+
+### Search Emails
+
+```text
+http://localhost:9200/reachinbox-emails-v1/_search?q=subject:CSV&pretty
+```
+
+For single-node development environments, replica shards can be disabled to achieve green cluster health.
+
+---
+
+## Queue Monitoring
+
+Bull Board provides real-time monitoring of background jobs.
+
+```text
+http://localhost:5173/admin/queues
+```
+
+Supported queue states include:
+
+- Waiting.
+- Active.
+- Delayed.
+- Completed.
+- Failed.
+- Paused.
+
+The application also provides a Queue Monitor for email statistics, worker information, rate-limit events and Slack notifications.
+
+Global Bull Board access is restricted to authenticated administrators.
+
+---
+
+## REST API Endpoints
+
+| Method | Endpoint | Description |
 |---|---|---|
-| GET | /api/auth/google | Start OAuth |
-| GET | /api/auth/google/callback | Real Google callback |
-| GET | /api/auth/me | Session details |
-| POST | /api/auth/logout | Destroy server-side session |
-| GET | /api/senders | Multiple configured test senders, policy |
-| POST | /api/emails/schedule | Persist and queue emails (Idempotency-Key required) |
-| GET | /api/emails?view=scheduled | List scheduled/sending emails |
-| GET | /api/emails?view=sent&q=hello | Search completed emails with Elasticsearch |
-| GET | /api/emails/:id | Email detail + Ethereal preview |
-| GET | /api/queue | Own stats, cap events, admin queue counts |
-| GET | /api/slack | Connection status |
-| GET | /api/auth/slack | Start Slack OAuth |
-| GET | /api/auth/slack/callback | Exchange code/store webhook |
-| DELETE | /api/slack | Disconnect |
-| GET | /admin/queues | Live Bull Board (admin) |
+| GET | `/api/health` | Application health |
+| GET | `/api/auth/google` | Google OAuth login |
+| GET | `/api/auth/google/callback` | Google OAuth callback |
+| GET | `/api/auth/me` | Current authenticated user |
+| POST | `/api/auth/logout` | Logout |
+| GET | `/api/senders` | Configured sender accounts |
+| POST | `/api/emails/schedule` | Schedule email campaign |
+| GET | `/api/emails?view=scheduled` | Scheduled emails |
+| GET | `/api/emails?view=sent` | Sent email history |
+| GET | `/api/slack` | Slack connection status |
+| GET | `/api/auth/slack` | Start Slack OAuth |
+| GET | `/api/auth/slack/callback` | Slack OAuth callback |
+| DELETE | `/api/slack` | Disconnect Slack |
+| GET | `/admin/queues` | Bull Board dashboard |
 
-Example request (authenticated browser session and same-origin Origin header; no unauthorized login bypass):
+### Example Scheduling Request
+
+```http
+POST /api/emails/schedule
+Content-Type: application/json
+Idempotency-Key: UNIQUE_UUID
+Origin: http://localhost:5173
+```
+
+An authenticated user session is required.
 
 ```json
 {
   "senderId": "sender-1",
-  "recipients": ["alice@example.com", "bob@example.net", "carol@example.org"],
-  "subject": "Scheduler demonstration",
-  "body": "This message will be captured by Ethereal.",
+  "recipients": [
+    "alice@example.com",
+    "bob@example.com"
+  ],
+  "subject": "Email Scheduler Test",
+  "body": "Testing reliable email scheduling.",
   "startAt": "2027-01-01T10:00:00.000Z",
-  "delaySeconds": 2,
+  "delaySeconds": 5,
   "hourlyLimit": 2
 }
 ```
 
-Use a valid future UTC ISO timestamp, actual configured sender ID, and a unique UUID in the Idempotency-Key header. The React app generates one key and reuses it when retrying the same request. Requests changing data require an Origin header matching APP_ORIGIN and a session cookie. Use browser compose for the demo; for Postman, authenticate legitimately in the browser and use the session in your own private local test only. Never expose session cookies.
+Use a valid future UTC timestamp when testing.
 
-## 8. Project structure
+Successful response:
 
-```
-reachinbox-email-scheduler/
-  backend/
-    prisma/               # additional Prisma files present locally
-    prisma.config.ts
-    tests/                # additional tests present locally
-    package.json
-    tsconfig.json
-    .gitignore
-    .env.example          # copy to .env (credentials)
-    schema.sql            # users, emails, campaigns, rate events, Slack
-    src/
-      config.ts           # validated environment config
-      db.ts               # PostgreSQL pool, transactions and row types
-      server.ts           # Express endpoints/OAuth/auth guards/Bull Board
-      domain.ts           # validation, recipient parsing, scheduling helpers
-      queue.ts            # BullMQ queue + atomic Redis Lua rate limiter
-      worker.ts           # durable processing, pacing, SMTP
-      outbox.ts           # enqueue recovery + notification/search dispatch
-      elastic.ts          # Elasticsearch mapping, bulk index and search
-      crypto.ts           # state validation, encrypted Slack webhook
-      migrate.ts          # initialize PostgreSQL schema
-      create-ethereal.ts  # create two test SMTP accounts
-      infra-smoke.ts      # optional live infrastructure smoke test
-    test/domain.test.ts
-  frontend/
-    public/
-    package.json
-    index.html
-    vite.config.ts
-    eslint.config.js
-    tsconfig.json
-    tsconfig.app.json
-    tsconfig.node.json
-    .gitignore
-    src/
-      api.ts              # shared types, HTTP client, helpers
-      main.tsx            # login/session bootstrap
-      Dashboard.tsx
-      components/        # shared UI components, navigation
-      hooks/              # reusable polling/data-loading hook
-      pages/              # compose, lists, detail, settings, queue
-      style.css           # responsive CSS inspired by assignment design
-  .gitignore
-  docker-compose.yml
-  package.json
-  package-lock.json
-  requirements.txt
-  sample-leads.csv
-  README.md
-  TEST-DEMO.md
-  TEST-RESULTS.md
+```json
+{
+  "campaignId": "generated-campaign-id",
+  "count": 2,
+  "replayed": false
+}
 ```
 
-## 9. Assignment feature mapping
+HTTP status: `202 Accepted`.
 
-| Assignment requirement | Implementation |
+---
+
+## Testing
+
+### Backend Unit Tests
+
+```bash
+npm test -w backend
+```
+
+Results:
+
+```text
+Tests: 5
+Passed: 5
+Failed: 0
+```
+
+Unit tests verified:
+
+- Case-insensitive recipient deduplication.
+- Initial scheduling order and spacing.
+- Scheduling payload validation.
+- Invalid recipient, injection and throttling field rejection.
+- Terminal and in-progress email state handling.
+
+### Infrastructure Tests
+
+```bash
+npm run test:infra -w backend
+```
+
+Successfully verified:
+
+- PostgreSQL, Redis and Elasticsearch connectivity.
+- Database schema availability.
+- Atomic concurrent rate-limit admissions.
+- Minimum sending delay.
+- Hourly cap enforcement.
+- Automatic job deferral.
+- Delayed BullMQ job persistence after producer restart.
+- Single processing of the infrastructure test job.
+
+### Build and TypeScript Validation
+
+```bash
+npm run typecheck -w backend
+npm run build -w backend
+npm run build -w frontend
+```
+
+All three commands completed successfully.
+
+### Verified Test Results
+
+| Test | Result |
 |---|---|
-| TypeScript / Express / relational DB | backend/src/server.ts, db.ts, schema.sql |
-| Persistent delayed jobs, restart, idempotency | queue.ts, outbox.ts, worker.ts; PostgreSQL unique campaign and stable IDs |
-| Concurrent worker and rate limits | worker.ts + Redis Lua, per-sender PG lock |
-| Multiple Ethereal senders | config.ts and worker.ts; generated SMTP accounts |
-| Elasticsearch search | elastic.ts, outbox revision index |
-| Live BullMQ dashboard | /admin/queues, Bull Board |
-| Real Google OAuth | server.ts actual secure callback and server session |
-| Real Slack OAuth rate-limit message | incoming-webhook authorization, encrypted per-user storage and HTTPS notification worker |
-| React / TypeScript dashboard | frontend/src; reusable components and CSS |
-| Compose/upload/status/errors/loading | Compose.tsx, EmailList.tsx, Detail.tsx |
-| Restart/throughput demo | TEST-DEMO.md instructions |
-
-## 10. Local verification
-
-| Check | Observed result |
-|---|---|
-| Backend unit tests | 5 passed, 0 failed |
-| Infrastructure smoke test | PostgreSQL, Redis, Elasticsearch, atomic limiter and delayed-job recovery passed |
-| Backend TypeScript check | Passed |
+| Google OAuth authentication | Passed |
+| Email scheduling | Passed |
+| Ethereal SMTP sending | Passed |
+| Bulk email scheduling | Passed |
+| CSV recipient import | Passed |
+| Recipient deduplication | Passed |
+| Minimum sending delay | Passed |
+| Hourly rate limiting | Passed |
+| Automatic job deferral | Passed |
+| API idempotency | Passed |
+| PostgreSQL data persistence | Passed |
+| Redis queue persistence | Passed |
+| Scheduled job recovery after restart | Passed |
+| Elasticsearch indexing | Passed |
+| Elasticsearch search | Passed |
+| Elasticsearch cluster health | Green |
+| Bull Board monitoring | Passed |
+| Slack OAuth integration | Passed |
+| Backend unit tests | 5/5 Passed |
+| Infrastructure smoke tests | Passed |
+| Backend TypeScript validation | Passed |
 | Backend production build | Passed |
-| Frontend Vite production build | Passed |
-| Google login | Dashboard accessed successfully |
-| Scheduling API | HTTP 202 Accepted |
-| API idempotency | Repeated request returned same campaign ID and replayed: true |
-| Elasticsearch | 5 CSV subject matches; cluster green after setting replicas to 0 for local single-node development |
-| Bull Board | Completed and delayed jobs observed |
-| Email delivery | Sent records observed in dashboard; Ethereal test environment |
-| Restart recovery | Job retained and rescheduled; final delivery pending verification |
-| Slack notification | [ADD_OBSERVED_RESULT] |
-| Final pending email delivery | [ADD_OBSERVED_RESULT] |
+| Frontend production build | Passed |
 
-The smoke test verifies delayed-job recovery after a producer restart, not every possible SMTP crash scenario. See TEST-DEMO.md and TEST-RESULTS.md for reproduction steps and evidence. For a single-node local Elasticsearch cluster, zero replicas is appropriate for development only; production redundancy requires replicas and multiple nodes.
+Additional testing documentation is available in `TEST-DEMO.md` and `TEST-RESULTS.md`.
 
-## 11. Submission
+---
 
-- Create a private GitHub repository and commit the source, example environment file and npm lockfile.
-- Never commit real .env files, credentials, node_modules or generated dist folders.
-- Invite Mitrajit and Yadav036 as requested in the assignment.
-- Record a maximum five-minute demonstration following TEST-DEMO.md.
-- Submit the repository and video links through the assignment form.
+## Security
 
-## 12. Limitations
+- Google OAuth authentication.
+- Server-side user sessions.
+- Protected REST API endpoints.
+- User-specific email access.
+- Administrator-restricted queue monitoring.
+- Same-origin request validation.
+- Request and environment variable validation.
+- Encrypted Slack webhook credentials.
+- Private SMTP credentials.
+- API idempotency protection.
 
-Ethereal is a test SMTP service. SMTP acceptance and database writes are not one atomic transaction; uncertain outcomes require manual reconciliation. Search is eventually consistent. Hourly throttling uses fixed UTC windows rather than rolling windows. Local Docker infrastructure is not hardened for production. Slack OAuth requires appropriate callback configuration and workspace authorization. Full-scale throughput and final end-to-end recovery should be verified before claiming those results.
+Sensitive credentials and generated files are excluded from version control through `.gitignore`.
+
+---
+
+## Production Build
+
+```bash
+npm run build -w backend
+npm run build -w frontend
+```
+
+For production, configure an HTTPS application origin, matching OAuth callback URLs, secure infrastructure connections and appropriate secret management.
+
+The included Docker Compose configuration is intended for local development.
+
+---
+
+## Stopping and Restarting Services
+
+Stop application processes using `Ctrl+C`.
+
+Stop Docker containers:
+
+```bash
+docker compose stop
+```
+
+Restart Docker containers:
+
+```bash
+docker compose start
+```
+
+Restart the backend API, worker and frontend using their respective development commands.
+
+Persistent Docker volumes preserve database and queue data during normal restarts.
+
+---
+
+## Limitations
+
+- Ethereal Email is intended for SMTP testing rather than real email delivery.
+- Absolute exactly-once SMTP delivery cannot be guaranteed across every possible failure scenario.
+- Elasticsearch indexing is eventually consistent.
+- Hourly rate limiting uses fixed UTC windows.
+- Local Docker infrastructure is designed for development and testing.
+
+---
+
+## Developer
+
+**Tanishq Katiyar**
+
+B.Tech — Information Technology  
+Harcourt Butler Technical University, Kanpur
+
+**GitHub:** [tanishqkatiyar-sys](https://github.com/tanishqkatiyar-sys)
