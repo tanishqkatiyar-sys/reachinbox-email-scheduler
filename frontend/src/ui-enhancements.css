@@ -1,0 +1,97 @@
+/* Load after figma-polish.css. Retains the existing green-and-white layout. */
+.recipient-row { align-items: flex-start; }
+.recipient-row > .field-label { padding-top: 11px; }
+.upload-zone {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px dashed transparent;
+  border-radius: 8px;
+  padding: 5px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.upload-zone.is-dragging {
+  border-color: #16834f;
+  background: #e5f3ea;
+}
+.recipients .chip { max-width: 100%; min-width: 0; }
+.chip > span { min-width: 0; overflow-wrap: anywhere; }
+.remove-recipient {
+  display: inline-grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 50%;
+  color: #286a43;
+  flex-shrink: 0;
+}
+.remove-recipient .ico { width: 12px; height: 12px; }
+.remove-recipient:hover { background: #d3eadb; }
+.chip-toggle { font-weight: 600; }
+.expanded-chips { max-height: 160px; overflow-y: auto; }
+.recipient-count { color: #286a43; font-size: 12px; margin-top: 6px; }
+.fileinfo { overflow-wrap: anywhere; }
+.send-later-trigger { align-self: flex-start; padding: 7px 10px; font-size: 12px; }
+
+/* Native, accessible date-and-time dialog */
+.send-later-dialog {
+  max-width: calc(100vw - 32px);
+  width: 365px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: inherit;
+  background: #fff;
+  box-shadow: 0 12px 40px #173d2a20;
+}
+.send-later-dialog::backdrop { background: #173d2a26; }
+.send-later-dialog[open] { animation: send-later-enter 160ms ease-out both; }
+@keyframes send-later-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.dialog-heading h2 { font-size: 17px; }
+.dialog-heading .iconbtn { border: 0; }
+.send-later-dialog input { width: 100%; }
+.send-presets { display: grid; gap: 4px; margin: 14px 0 18px; }
+.send-presets .btn { justify-content: flex-start; border: 0; font-weight: 400; }
+.send-presets .btn:hover { background: #edf6ef; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Initial mailbox loading only; polling and data logic unchanged. */
+.mail-skeleton { padding: 12px 15px; }
+.skeleton-label { font-size: 13px; color: var(--muted); display: block; padding: 4px 0 8px; }
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 27fr 32fr 23fr 14fr;
+  gap: 20px;
+  align-items: center;
+  border-top: 1px solid #eef1ee;
+  min-height: 55px;
+}
+.skeleton-bar {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, #edf1ee 20%, #f8faf8 50%, #edf1ee 80%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+.skeleton-row .skeleton-bar:nth-child(2) { width: 85%; }
+.skeleton-row .skeleton-bar:nth-child(3) { width: 75%; }
+.skeleton-row .skeleton-bar:nth-child(4) { width: 65%; }
+@keyframes skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -120% 0; }
+}
+@media (max-width: 640px) {
+  .recipient-row .upload-zone { margin-left: auto; align-items: flex-end; }
+  .recipient-row > .recipients { flex-basis: 70%; }
+  .skeleton-row { gap: 8px; }
+  .dialog-actions .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-later-dialog[open], .skeleton-bar { animation: none; }
+  .upload-zone { transition: none; }
+}
